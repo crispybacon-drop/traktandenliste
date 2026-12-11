@@ -32,6 +32,9 @@ h2{font-size:12px;letter-spacing:.08em;color:var(--blue);margin:26px 0 8px}
 .nr{font-weight:700;color:var(--blue)}
 .row.sub .nr{font-weight:500;padding-left:10px}
 .row.sub .tt{padding-left:0}
+.row.d2 .nr{padding-left:18px;font-size:13.5px}
+.row.d2 .tt{padding-left:16px;font-size:14.5px}
+.thead,.row{grid-template-columns:62px 1fr 66px 30px!important}
 .tt{font-size:15.5px;overflow-wrap:anywhere}
 .cm{font-size:13px;color:var(--grey);font-style:italic;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
 .dt{color:var(--grey);text-align:right;font-size:14px}
@@ -199,23 +202,28 @@ const meta = $("meta");
 
 /* ====== Baum ====== */
 let all = [], loaded = false;
+const MAXDEPTH = 2; // 0 = Hauptpunkt, 1 = Unterpunkt, 2 = Unterunterpunkt
 function tree(){
   const byOrder = (a,b)=> (a.order-b.order) || String(a.id).localeCompare(String(b.id));
-  const tops = all.filter(x=>!x.parentId).sort(byOrder);
-  const kids = {};
-  all.filter(x=>x.parentId).forEach(x=>(kids[x.parentId] ||= []).push(x));
-  Object.values(kids).forEach(a=>a.sort(byOrder));
   const ids = new Set(all.map(x=>x.id));
-  // Verwaiste Unterpunkte (Haupt­punkt gelöscht) als Hauptpunkte zeigen
-  all.filter(x=>x.parentId && !ids.has(x.parentId)).forEach(x=>tops.push(x));
-  tops.sort(byOrder);
-  const flat = [];
-  tops.forEach((t,i)=>{
-    flat.push({it:t,nr:String(i+1),sub:false,sibs:tops,idx:i});
-    (kids[t.id]||[]).forEach((c,j,arr)=>flat.push({it:c,nr:(i+1)+"."+(j+1),sub:true,sibs:arr,idx:j}));
+  const kids = {};
+  const tops = [];
+  all.forEach(x=>{ if(x.parentId && ids.has(x.parentId)) (kids[x.parentId] ||= []).push(x); else tops.push(x); });
+  tops.sort(byOrder); Object.values(kids).forEach(a=>a.sort(byOrder));
+  const flat = [], depthOf = {};
+  const walk = (arr, prefix, depth) => arr.forEach((t,i)=>{
+    const nr = prefix ? prefix+"."+(i+1) : String(i+1);
+    depthOf[t.id]=depth;
+    flat.push({it:t,nr,depth,sub:depth>0,sibs:arr,idx:i});
+    if(kids[t.id]) walk(kids[t.id], nr, depth+1);
   });
-  return {flat,tops};
+  walk(tops,"",0);
+  return {flat,tops,kids,depthOf};
 }
+function descendants(id){
+  const out=[]; const go=pid=>all.filter(x=>x.parentId===pid).forEach(x=>{out.push(x);go(x.id);}); go(id); return out;
+}
+function height(id){ const k=all.filter(x=>x.parentId===id); return k.length?1+Math.max(...k.map(x=>height(x.id))):0; }
 
 function render(){
   const closed = isClosed();
@@ -231,8 +239,8 @@ function render(){
   const {flat} = tree();
   if(!loaded){ list.append(el("div","empty","Lade Liste …")); return; }
   if(!flat.length){ list.append(el("div","empty","Noch keine Traktanden. Füge das erste hinzu.")); }
-  flat.forEach(({it,nr,sub,sibs,idx})=>{
-    const r = el("div","row"+(sub?" sub":""));
+  flat.forEach(({it,nr,sub,depth,sibs,idx})=>{
+    const r = el("div","row"+(sub?" sub":"")+" d"+depth);
     r.append(el("div","nr",nr+(sub?"":".")));
     const t = el("div","tt"); t.append(el("div",null,it.title));
     if(it.comment) t.append(el("div","cm",it.comment));
@@ -246,7 +254,7 @@ function render(){
         mk("↓",()=>move(sibs,idx,1),"",idx===sibs.length-1,"Nach unten"),
         mk("Bearbeiten",()=>openForm(it)),
       );
-      if(!sub) a.append(mk("+ Unterpunkt",()=>openForm(null,it.id)));
+      if(depth<MAXDEPTH) a.append(mk("+ Unterpunkt",()=>openForm(null,it.id)));
       a.append(mk("Löschen",()=>del(it),"del"));
       r.append(a);
     }
@@ -260,7 +268,7 @@ async function move(sibs,idx,d){
   try{ await store.swap({id:a.id,order:a.order},{id:b.id,order:b.order}); }catch(e){ fail(e); }
 }
 async function del(it){
-  const kids = all.filter(x=>x.parentId===it.id);
+  const kids = descendants(it.id);
   const msg = kids.length ? `«${it.title}» und ${kids.length} Unterpunkt(e) löschen?` : `«${it.title}» löschen?`;
   if(!confirm(msg)) return;
   try{ await store.remove([it.id,...kids.map(k=>k.id)]); }catch(e){ fail(e); }
@@ -271,9 +279,14 @@ const dlg=$("dlg"), form=$("form");
 let editing=null;
 function fillParents(sel, selfId){
   const p=$("fParent"); p.replaceChildren();
-  p.append(new Option("Hauptpunkt (neu)", ""));
-  const {tops}=tree();
-  tops.filter(t=>t.id!==selfId).forEach((t,i)=>p.append(new Option("Unterpunkt von: "+t.title.slice(0,40), t.id)));
+  p.append(new Option("Hauptpunkt", ""));
+  const {flat}=tree();
+  const banned = new Set(selfId ? [selfId, ...descendants(selfId).map(x=>x.id)] : []);
+  const h = selfId ? height(selfId) : 0;
+  flat.forEach(({it,nr,depth})=>{
+    if(banned.has(it.id) || depth+1+h > MAXDEPTH) return;
+    p.append(new Option("Unterpunkt von "+nr+" "+it.title.slice(0,40), it.id));
+  });
   p.value = sel||"";
 }
 function openForm(it,parentId){
@@ -283,8 +296,6 @@ function openForm(it,parentId){
   $("fTitle").value = it?.title||""; $("fComment").value = it?.comment||"";
   form.querySelectorAll('input[name=who]').forEach(r=>r.checked = !!it && r.value===it.by);
   fillParents(it ? (it.parentId||"") : (parentId||""), it?.id);
-  // Hat ein Hauptpunkt Unterpunkte, kann er nicht selbst Unterpunkt werden
-  if(it && all.some(x=>x.parentId===it.id)) $("fParent").disabled = true; else $("fParent").disabled = false;
   $("fErr").textContent=""; dlg.showModal();
   setTimeout(()=>$("fTitle").focus(),30);
 }
@@ -356,15 +367,15 @@ function buildPdf(){
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y+6,W-M,y+6); y+=22;
   });
   y+=14;
-  const colNr=M+8, colT=M+52, colD=W-M-52, colBy=W-M-8;
+  const colNr=M+8, colT=M+58, colD=W-M-52, colBy=W-M-8;
   const head=()=>{ doc.setFillColor(...blue); doc.rect(M,y-13,W-2*M,22,"F"); doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(255,255,255);
     doc.text("Nr.",colNr,y+1); doc.text("Traktandum",colT,y+1); doc.text("Eingabe",colD,y+1,{align:"right"}); doc.text("Von",colBy,y+1,{align:"right"}); y+=22; };
   head();
   let page=1, zebra=0;
   const {flat}=tree();
   const textW = colD-colT-52;
-  flat.forEach(({it,nr,sub})=>{
-    const indent = sub?14:0;
+  flat.forEach(({it,nr,sub,depth})=>{
+    const indent = depth*14;
     doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
     const tl = doc.splitTextToSize(it.title, textW-indent);
     doc.setFont("helvetica","italic"); doc.setFontSize(8.8);
@@ -373,7 +384,7 @@ function buildPdf(){
     if(y+rh > H-70){ footer(page); doc.addPage(); page++; frame(); y=70; head(); }
     if(zebra%2===1){ doc.setFillColor(...tint); doc.rect(M,y-12,W-2*M,rh,"F"); }
     zebra++;
-    doc.setFont("helvetica",sub?"normal":"bold"); doc.setFontSize(10.5); doc.setTextColor(...blue); doc.text(sub?nr:nr+".",colNr+(sub?8:0),y+2);
+    doc.setFont("helvetica",sub?"normal":"bold"); doc.setFontSize(10.5); doc.setTextColor(...blue); doc.text(sub?nr:nr+".",colNr+depth*6,y+2);
     doc.setFont("helvetica","normal"); doc.setTextColor(...ink); doc.text(tl,colT+indent,y+2);
     let yy=y+2+tl.length*13-2;
     if(cl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8.8); doc.setTextColor(...grey); doc.text(cl,colT+indent,yy+10); }
