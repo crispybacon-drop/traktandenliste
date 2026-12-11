@@ -188,7 +188,7 @@ if (DEMO) {
 /* ====== Hilfen ====== */
 const $ = id => document.getElementById(id);
 const added = it => { const t = it.createdAt||it.order; if(!t) return ""; const d=new Date(t); return String(d.getDate()).padStart(2,'0')+"."+String(d.getMonth()+1).padStart(2,'0')+"."; };
-const COLORS = {David:"#E0559A", Agnaaton:"#8B5A2B", Fernando:"#2F80ED"};
+const COLORS = {David:"#E0559A", Agnaaton:"#8B5A2B", Fernando:"#0F2A5C"};
 const colorOf = n => COLORS[n] || "#1F4E8C";
 const hexRgb = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const initial = n => (n||"?").trim().charAt(0).toUpperCase();
@@ -234,10 +234,7 @@ function render(){
   const closed = isClosed();
   $("addBtn").disabled = closed;
   $("banner").replaceChildren();
-  const b = el("div","banner"+(closed?" closed":""), closed
-    ? "Die Sitzung ist beendet. Die Liste kann nicht mehr geändert werden."
-    : "Neue Traktanden erscheinen bei allen sofort. Die Liste bleibt bis 15.12.2026, 23:59 Uhr bearbeitbar.");
-  $("banner").append(b);
+  if(closed) $("banner").append(el("div","banner closed","Die Sitzung ist beendet. Die Liste kann nicht mehr geändert werden."));
 
   const list = $("list"); list.replaceChildren();
   const h = el("div","thead"); h.append(el("div",null,"Nr."),el("div",null,"Traktandum"),el("div",null,"Eingabe"),el("div",null,"")); h.children[2].style.textAlign="right"; list.append(h);
