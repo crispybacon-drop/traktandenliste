@@ -103,7 +103,6 @@ textarea{min-height:76px;resize:vertical}
     <button class="btn" id="addBtn">+ Traktandum hinzufügen</button>
     <button class="btn ghost" id="pdfBtn">Als PDF anzeigen</button>
   </div>
-  <div class="foot" id="foot"></div>
 </div>
 
 <dialog id="dlg"><form class="dlg" id="form" method="dialog" novalidate>
@@ -189,6 +188,9 @@ if (DEMO) {
 /* ====== Hilfen ====== */
 const $ = id => document.getElementById(id);
 const added = it => { const t = it.createdAt||it.order; if(!t) return ""; const d=new Date(t); return String(d.getDate()).padStart(2,'0')+"."+String(d.getMonth()+1).padStart(2,'0')+"."; };
+const COLORS = {David:"#E0559A", Agnaaton:"#8B5A2B", Fernando:"#2F80ED"};
+const colorOf = n => COLORS[n] || "#1F4E8C";
+const hexRgb = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const initial = n => (n||"?").trim().charAt(0).toUpperCase();
 const isClosed = () => Date.now() > CONFIG.closeAt;
 let toastT;
@@ -248,7 +250,7 @@ function render(){
     const t = el("div","tt"); t.append(el("div",null,it.title));
     if(it.comment) t.append(el("div","cm",it.comment));
     r.append(t, el("div","dt",added(it)));
-    const by = el("div","by",initial(it.by)); by.title = it.by||""; r.append(by);
+    const by = el("div","by",initial(it.by)); by.title = it.by||""; by.style.background = colorOf(it.by); r.append(by);
     if(!closed){
       const a = el("div","acts");
       const mk=(txt,fn,cls,dis,label)=>{const x=el("button",cls||"",txt); x.type="button"; x.disabled=!!dis; if(label) x.setAttribute("aria-label",label); x.onclick=fn; return x;};
@@ -263,7 +265,6 @@ function render(){
     }
     list.append(r);
   });
-  $("foot").textContent = "Die Initiale zeigt, wer das Traktandum eingetragen hat. Reihenfolge: nach Eingabe, mit ↑ ↓ änderbar. Das PDF enthält auf Seite 2 die Bönku’sche Verfassung.";
 }
 
 async function move(sibs,idx,d){
@@ -392,14 +393,13 @@ function buildPdf(){
     let yy=y+2+tl.length*13-2;
     if(cl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8.8); doc.setTextColor(...grey); doc.text(cl,colT+indent,yy+10); }
     doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(...grey); doc.text(added(it),colD,y+2,{align:"right"});
-    doc.setFont("helvetica","bold"); doc.setTextColor(...blue); doc.text(initial(it.by),colBy,y+2,{align:"right"});
+    doc.setFont("helvetica","bold"); doc.setTextColor(...hexRgb(colorOf(it.by))); doc.text(initial(it.by),colBy,y+2,{align:"right"});
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y-12+rh,W-M,y-12+rh);
     y+=rh;
   });
   y+=16;
   if(y<H-70){ doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...grey);
-    doc.text("Die Initiale zeigt, wer das Traktandum eingetragen hat. Änderungen und Ergänzungen bleiben vorbehalten.",M,y);
-    const d=new Date(); doc.text("Stand: "+d.toLocaleDateString("de-CH")+", "+d.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})+" Uhr",M,y+13); }
+    const d=new Date(); doc.text("Stand: "+d.toLocaleDateString("de-CH")+", "+d.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})+" Uhr",M,y); }
 
   // ---- Seite 2: Verfassung ----
   footer(page); doc.addPage(); page++; frame();
