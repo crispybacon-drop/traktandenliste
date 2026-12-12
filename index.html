@@ -46,20 +46,22 @@ h2{font-size:12px;letter-spacing:.08em;color:var(--blue);margin:26px 0 8px}
 .acts button{background:none;border:0;color:var(--blue);font:inherit;font-size:12.5px;padding:3px 7px;border-radius:6px;cursor:pointer}
 .acts button:hover{background:#DCE6F5}
 .acts .del{color:var(--red)}
+.lnk{background:none;border:0;color:var(--blue);font:inherit;font-size:12.5px;font-weight:500;padding:3px 7px;margin-left:6px;border-radius:6px;cursor:pointer}
+.lnk:hover{background:#DCE6F5}
 .acts button:disabled{opacity:.3;cursor:default}
 .empty{padding:26px 8px;color:var(--grey);text-align:center;border-bottom:1px solid var(--line)}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .btn{font:inherit;font-weight:600;border-radius:8px;padding:11px 18px;cursor:pointer;border:2px solid var(--blue);background:var(--blue);color:#fff}
 .btn.ghost{background:#fff;color:var(--blue)}
 .btn:disabled{opacity:.45;cursor:default}
-.btn:focus-visible,.acts button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #8DB2E8;outline-offset:1px}
+.btn:focus-visible,.acts button:focus-visible,.lnk:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #8DB2E8;outline-offset:1px}
 .foot{margin-top:22px;font-size:11.5px;color:var(--grey);text-align:center}
 dialog{border:3px solid var(--blue);border-radius:6px;padding:0;width:min(560px,94vw);max-height:92vh;color:var(--ink)}
 dialog::backdrop{background:rgba(20,38,63,.55)}
 .dlg{padding:20px 22px;max-height:92vh;overflow:auto}
 .dlg h3{margin:0 0 14px;font:700 20px Georgia,serif}
 label.l{display:block;font-size:12.5px;font-weight:600;margin:14px 0 5px;color:var(--blue-d)}
-input[type=text],textarea,select{width:100%;font:inherit;padding:10px 11px;border:1px solid #9FB1C8;border-radius:7px;background:#fff;color:var(--ink)}
+input[type=text],input[type=datetime-local],textarea,select{width:100%;font:inherit;padding:10px 11px;border:1px solid #9FB1C8;border-radius:7px;background:#fff;color:var(--ink)}
 textarea{min-height:76px;resize:vertical}
 .who{display:flex;gap:8px;flex-wrap:wrap}
 .who label{flex:1 1 110px;position:relative}
@@ -70,10 +72,18 @@ textarea{min-height:76px;resize:vertical}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .err{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
 .dlgbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
-#pdfdlg{width:min(900px,96vw)} #pdfdlg iframe{width:100%;height:68vh;border:1px solid var(--line)}
+#pdfdlg{width:min(900px,96vw)}
+#pdfdlg .dlg{display:flex;flex-direction:column;max-height:92vh}
+.pages{height:68vh;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#C9D3E2;border:1px solid var(--line);padding:10px}
+.pages canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 2px 8px rgba(20,58,107,.25)}
+.pages .empty{border:0;color:#33425A}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
 #toast.on{opacity:1}
 @media(max-width:560px){
+  #pdfdlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-width:0}
+  #pdfdlg .dlg{height:100dvh;max-height:100dvh;padding:14px 12px}
+  .pages{height:auto;flex:1;padding:6px}
+  #pdfdlg .dlgbtns{justify-content:stretch} #pdfdlg .dlgbtns .btn{flex:1 1 auto;text-align:center;padding:10px 8px}
   .sheet{padding:22px 16px 22px;outline-offset:-7px}
   header img{width:60px} h1{font-size:23px} .subtitle{font-size:17px}
   .meta{grid-template-columns:104px 1fr}
@@ -125,11 +135,22 @@ textarea{min-height:76px;resize:vertical}
   </div>
 </form></dialog>
 
+<dialog id="whenDlg"><form class="dlg" id="whenForm" method="dialog" novalidate>
+  <h3>Datum und Uhrzeit ändern</h3>
+  <label class="l" for="wInput">Datum und Uhrzeit der Sitzung</label>
+  <input type="datetime-local" id="wInput" required>
+  <div class="err" id="wErr" role="alert"></div>
+  <div class="dlgbtns">
+    <button type="button" class="btn ghost" id="wCancel">Abbrechen</button>
+    <button type="submit" class="btn" id="wSave">Speichern</button>
+  </div>
+</form></dialog>
+
 <dialog id="pdfdlg"><div class="dlg">
   <h3>PDF-Ansicht</h3>
-  <iframe id="pdfFrame" title="PDF"></iframe>
+  <div class="pages" id="pdfPages" aria-label="PDF-Vorschau"></div>
   <div class="dlgbtns">
-    <a class="btn ghost" id="pdfOpen" target="_blank" rel="noopener" style="text-decoration:none">In neuem Tab öffnen</a>
+    <a class="btn ghost" id="pdfOpen" target="_blank" rel="noopener" style="text-decoration:none">Öffnen</a>
     <a class="btn ghost" id="pdfDl" style="text-decoration:none">Herunterladen</a>
     <button type="button" class="btn" id="pdfClose">Schliessen</button>
   </div>
@@ -141,8 +162,8 @@ textarea{min-height:76px;resize:vertical}
 /* ====== Einstellungen ====== */
 const CONFIG = {
   title: "Bönku T5.2",
-  dateLabel: "Dienstag, 15.12.2026",
-  time: "20:00 Uhr",
+  // Standard, solange niemand das Datum geändert hat (lokale Zeit, Format JJJJ-MM-TTThh:mm)
+  defaultStart: "2026-12-15T20:00",
   place: "Discord, Voice-Channel «Oh boy»",
   members: ["David","Agnaaton","Fernando"],
   // Ende der Sitzung: 15.12.2026 23:59 Uhr (Zürich, MEZ = UTC+1)
@@ -161,13 +182,15 @@ const DEMO = new URLSearchParams(location.search).has("demo");
 /* ====== Datenschicht (Firestore oder Demo im Speicher) ====== */
 let store;
 if (DEMO) {
-  let items = [], subs = [], n = 1;
+  let items = [], subs = [], n = 1, metaDoc = null, metaSubs = [];
   const emit = () => subs.forEach(f => f(items.map(x => ({...x}))));
   store = {
     subscribe(cb, err){ subs.push(cb); setTimeout(()=>cb(items.map(x=>({...x}))),0); },
     async add(o){ items.push({id:"d"+(n++),...o}); emit(); },
     async update(id,o){ items = items.map(x=>x.id===id?{...x,...o}:x); emit(); },
     async remove(ids){ items = items.filter(x=>!ids.includes(x.id)); emit(); },
+    subscribeMeta(cb){ metaSubs.push(cb); setTimeout(()=>cb(metaDoc?{...metaDoc}:null),0); },
+    async setMeta(o){ metaDoc={...(metaDoc||{}),...o}; metaSubs.forEach(f=>f({...metaDoc})); },
     async swap(a,b){ const A=items.find(x=>x.id===a.id), B=items.find(x=>x.id===b.id); const t=A.order; A.order=B.order; B.order=t; emit(); }
   };
 } else {
@@ -176,8 +199,11 @@ if (DEMO) {
   const app = initializeApp(CONFIG.firebase);
   const db = fs.getFirestore(app);
   const col = fs.collection(db, "items");
+  const metaRef = fs.doc(db, "meta", "session");
   store = {
     subscribe(cb, err){ fs.onSnapshot(col, s => cb(s.docs.map(d => ({id:d.id,...d.data()}))), err); },
+    subscribeMeta(cb, err){ fs.onSnapshot(metaRef, s => cb(s.exists() ? s.data() : null), err); },
+    setMeta: o => fs.setDoc(metaRef, o, {merge:true}),
     add: o => fs.addDoc(col, o),
     update: (id,o) => fs.updateDoc(fs.doc(db,"items",id), o),
     remove: ids => { const b = fs.writeBatch(db); ids.forEach(i=>b.delete(fs.doc(db,"items",i))); return b.commit(); },
@@ -201,9 +227,29 @@ function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.clas
 /* ====== Kopf ====== */
 $("eventTitle").textContent = CONFIG.title;
 const meta = $("meta");
-[["Sitzung", CONFIG.dateLabel+", "+CONFIG.time],["Ort", CONFIG.place],["Teilnehmende", CONFIG.members.join(", ")]].forEach(([k,v])=>{
-  meta.append(el("div","k",k), el("div","v",v));
-});
+const WD = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const START_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+function validStart(v){
+  const m = START_RE.exec(typeof v==="string" ? v : ""); if(!m) return false;
+  const d = new Date(+m[1], +m[2]-1, +m[3]);
+  return d.getMonth()===+m[2]-1 && d.getDate()===+m[3] && +m[4]<24 && +m[5]<60;
+}
+function whenText(v){
+  if(!validStart(v)) return "";
+  const [,y,mo,d,h,mi] = START_RE.exec(v);
+  return WD[new Date(+y,+mo-1,+d).getDay()]+", "+d+"."+mo+"."+y+", "+h+":"+mi+" Uhr";
+}
+let start = CONFIG.defaultStart; // Sitzungsbeginn, live aus Firestore (meta/session)
+function renderMeta(){
+  meta.replaceChildren();
+  const v = el("div","v"); v.append(el("span",null,whenText(start)));
+  if(!isClosed()){
+    const b = el("button","lnk","Ändern"); b.type="button";
+    b.setAttribute("aria-label","Datum und Uhrzeit der Sitzung ändern"); b.onclick = openWhen; v.append(b);
+  }
+  meta.append(el("div","k","Sitzung"), v, el("div","k","Ort"), el("div","v",CONFIG.place),
+              el("div","k","Teilnehmende"), el("div","v",CONFIG.members.join(", ")));
+}
 
 /* ====== Baum ====== */
 let all = [], loaded = false;
@@ -232,6 +278,7 @@ function height(id){ const k=all.filter(x=>x.parentId===id); return k.length?1+M
 
 function render(){
   const closed = isClosed();
+  renderMeta();
   $("addBtn").disabled = closed;
   $("banner").replaceChildren();
   if(closed) $("banner").append(el("div","banner closed","Die Sitzung ist beendet. Die Liste kann nicht mehr geändert werden."));
@@ -325,6 +372,25 @@ form.onsubmit = async e=>{
   finally{ $("fSave").disabled=false; }
 };
 
+/* ====== Datum und Uhrzeit ändern ====== */
+const whenDlg=$("whenDlg"), whenForm=$("whenForm");
+function openWhen(){
+  if(isClosed()) return;
+  $("wInput").value = start; $("wErr").textContent = ""; whenDlg.showModal();
+  setTimeout(()=>$("wInput").focus(),30);
+}
+$("wCancel").onclick=()=>whenDlg.close();
+whenForm.onsubmit = async e=>{
+  e.preventDefault();
+  const v = $("wInput").value;
+  if(!validStart(v)){ $("wErr").textContent="Bitte Datum und Uhrzeit angeben."; return; }
+  if(v===start){ whenDlg.close(); return; }
+  $("wSave").disabled = true;
+  try{ await store.setMeta({start:v, updatedAt:Date.now()}); whenDlg.close(); toast("Datum und Uhrzeit gespeichert."); }
+  catch(err){ fail(err); }
+  finally{ $("wSave").disabled=false; }
+};
+
 /* ====== PDF ====== */
 const VERF = {
   pre:"Die in der Bönku’schen Verfassung enthaltenen Artikel dürfen von keinem Spieler unter keinen Umständen gebrochen oder umgangen werden.",
@@ -362,7 +428,7 @@ function buildPdf(){
 
   let y=184;
   doc.setFontSize(10);
-  [["Sitzung",CONFIG.dateLabel+", "+CONFIG.time],["Ort",CONFIG.place],["Teilnehmende",CONFIG.members.join(", ")]].forEach(([k,v])=>{
+  [["Sitzung",whenText(start)],["Ort",CONFIG.place],["Teilnehmende",CONFIG.members.join(", ")]].forEach(([k,v])=>{
     doc.setFont("helvetica","normal"); doc.setTextColor(...grey); doc.text(k,M,y);
     doc.setFont("helvetica","bold"); doc.setTextColor(...ink); doc.text(v,M+110,y);
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y+6,W-M,y+6); y+=22;
@@ -419,22 +485,53 @@ function buildPdf(){
   footer(page);
   return doc.output("blob");
 }
+let pdfjsP = null, previewRun = 0;
+function loadPdfjs(){
+  return pdfjsP ||= import("./pdfjs.js").then(m=>{ m.GlobalWorkerOptions.workerSrc = new URL("pdfjs.worker.js", location.href).href; return m; }).catch(e=>{ pdfjsP=null; throw e; });
+}
+// Zeichnet jede PDF-Seite auf eine Leinwand, damit die Vorschau auch am Handy scrollbar ist
+async function renderPreview(blob){
+  const run = ++previewRun, host = $("pdfPages");
+  host.replaceChildren(el("div","empty","Vorschau wird erstellt …"));
+  try{
+    const lib = await loadPdfjs();
+    const pdf = await lib.getDocument({data: await blob.arrayBuffer()}).promise;
+    const width = Math.max(host.clientWidth - 24, 280), dpr = Math.min(window.devicePixelRatio||1, 2.5);
+    const frag = document.createDocumentFragment();
+    for(let i=1;i<=pdf.numPages;i++){
+      const page = await pdf.getPage(i);
+      const vp = page.getViewport({scale: width / page.getViewport({scale:1}).width * dpr});
+      const c = document.createElement("canvas"); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      c.setAttribute("role","img"); c.setAttribute("aria-label","Seite "+i+" von "+pdf.numPages);
+      await page.render({canvas:c, canvasContext:c.getContext("2d"), viewport:vp}).promise;
+      if(run!==previewRun) return;
+      frag.append(c);
+    }
+    if(run===previewRun) host.replaceChildren(frag);
+  }catch(e){
+    console.error(e);
+    if(run===previewRun) host.replaceChildren(el("div","empty","Vorschau nicht möglich. Bitte «Herunterladen» nutzen."));
+  }
+}
 $("pdfBtn").onclick=()=>{
   try{
     const blob = buildPdf();
     if(pdfUrl) URL.revokeObjectURL(pdfUrl);
     pdfUrl = URL.createObjectURL(blob);
-    $("pdfFrame").src = pdfUrl;
     $("pdfOpen").href = pdfUrl;
-    const dl=$("pdfDl"); dl.href=pdfUrl; dl.download="Traktandenliste_15-12-2026.pdf";
+    const dl=$("pdfDl"); dl.href=pdfUrl; const [sy,sm,sd]=start.slice(0,10).split("-"); dl.download="Traktandenliste_"+sd+"-"+sm+"-"+sy+".pdf";
     $("pdfdlg").showModal();
+    renderPreview(blob);
   }catch(e){ console.error(e); toast("PDF konnte nicht erstellt werden."); }
 };
 $("pdfClose").onclick=()=>$("pdfdlg").close();
+$("pdfdlg").addEventListener("close",()=>{ previewRun++; $("pdfPages").replaceChildren(); });
 window.__pdf = buildPdf; // für Tests
 
 /* ====== Start ====== */
+renderMeta();
 render();
+store.subscribeMeta(m=>{ start = validStart(m?.start) ? m.start : CONFIG.defaultStart; renderMeta(); }, e=>console.error(e));
 store.subscribe(list=>{ all=list; loaded=true; render(); }, e=>{ console.error(e); loaded=true; render(); toast("Verbindung zur Liste fehlgeschlagen."); });
 setInterval(()=>{ if(isClosed()) render(); }, 30000);
 </script>
