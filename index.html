@@ -37,12 +37,14 @@ h2{font-size:12px;letter-spacing:.08em;color:var(--blue);margin:26px 0 8px}
 .row.sub .tt{padding-left:0}
 .row.d2 .nr{padding-left:18px;font-size:13.5px}
 .row.d2 .tt{padding-left:16px;font-size:14.5px}
-.thead,.row{grid-template-columns:62px 1fr 66px 30px!important}
+.thead,.row{grid-template-columns:62px 1fr 84px!important}
 .tt{font-size:15.5px;overflow-wrap:anywhere}
 .cm{font-size:13px;color:var(--grey);font-style:italic;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}
-.dt{color:var(--grey);text-align:right;font-size:14px}
-.by{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;justify-self:end}
-.acts{grid-column:2/5;display:flex;gap:2px;flex-wrap:wrap;margin-top:3px}
+.by{width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.by.sm{width:18px;height:18px;font-size:10px}
+.aff{display:flex;gap:3px;justify-content:flex-end;flex-wrap:wrap}
+.whoby{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--grey);margin-top:4px}
+.acts{grid-column:2/4;display:flex;gap:2px;flex-wrap:wrap;margin-top:3px}
 .acts button{background:none;border:0;color:var(--blue);font:inherit;font-size:12.5px;padding:3px 7px;border-radius:6px;cursor:pointer}
 .acts button:hover{background:#DCE6F5}
 .acts .del{color:var(--red)}
@@ -122,6 +124,12 @@ textarea{min-height:76px;resize:vertical}
     <label><input type="radio" name="who" value="David"><span>David</span></label>
     <label><input type="radio" name="who" value="Agnaaton"><span>Agnaaton</span></label>
     <label><input type="radio" name="who" value="Fernando"><span>Fernando</span></label>
+  </div>
+  <label class="l">Wen betrifft es? <span style="font-weight:400;color:var(--grey)">(mehrere möglich)</span></label>
+  <div class="who" id="aff" role="group" aria-label="Wen betrifft es?">
+    <label><input type="checkbox" name="aff" value="David"><span>David</span></label>
+    <label><input type="checkbox" name="aff" value="Agnaaton"><span>Agnaaton</span></label>
+    <label><input type="checkbox" name="aff" value="Fernando"><span>Fernando</span></label>
   </div>
   <label class="l" for="fTitle">Traktandum</label>
   <input type="text" id="fTitle" maxlength="140" autocomplete="off">
@@ -213,10 +221,10 @@ if (DEMO) {
 
 /* ====== Hilfen ====== */
 const $ = id => document.getElementById(id);
-const added = it => { const t = it.createdAt||it.order; if(!t) return ""; const d=new Date(t); return String(d.getDate()).padStart(2,'0')+"."+String(d.getMonth()+1).padStart(2,'0')+"."; };
 const COLORS = {David:"#E0559A", Agnaaton:"#8B5A2B", Fernando:"#0F2A5C"};
 const colorOf = n => COLORS[n] || "#1F4E8C";
 const hexRgb = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function chip(name, small){ const c = el("div","by"+(small?" sm":""), initial(name)); c.title = name||""; c.style.background = colorOf(name); return c; }
 const initial = n => (n||"?").trim().charAt(0).toUpperCase();
 const isClosed = () => Date.now() > CONFIG.closeAt;
 let toastT;
@@ -284,7 +292,7 @@ function render(){
   if(closed) $("banner").append(el("div","banner closed","Die Sitzung ist beendet. Die Liste kann nicht mehr geändert werden."));
 
   const list = $("list"); list.replaceChildren();
-  const h = el("div","thead"); h.append(el("div",null,"Nr."),el("div",null,"Traktandum"),el("div",null,"Eingabe"),el("div",null,"")); h.children[2].style.textAlign="right"; list.append(h);
+  const h = el("div","thead"); h.append(el("div",null,"Nr."),el("div",null,"Traktandum"),el("div",null,"Betrifft")); h.children[2].style.textAlign="right"; list.append(h);
   const {flat} = tree();
   if(!loaded){ list.append(el("div","empty","Lade Liste …")); return; }
   if(!flat.length){ list.append(el("div","empty","Noch keine Traktanden. Füge das erste hinzu.")); }
@@ -293,8 +301,10 @@ function render(){
     r.append(el("div","nr",nr+(sub?"":".")));
     const t = el("div","tt"); t.append(el("div",null,it.title));
     if(it.comment) t.append(el("div","cm",it.comment));
-    r.append(t, el("div","dt",added(it)));
-    const by = el("div","by",initial(it.by)); by.title = it.by||""; by.style.background = colorOf(it.by); r.append(by);
+    if(it.by){ const wb = el("div","whoby"); wb.append(el("span",null,"eingetragen von"), chip(it.by,true)); t.append(wb); }
+    const aff = el("div","aff");
+    CONFIG.members.filter(n=>(it.affected||[]).includes(n)).forEach(n=>aff.append(chip(n)));
+    r.append(t, aff);
     if(!closed){
       const a = el("div","acts");
       const mk=(txt,fn,cls,dis,label)=>{const x=el("button",cls||"",txt); x.type="button"; x.disabled=!!dis; if(label) x.setAttribute("aria-label",label); x.onclick=fn; return x;};
@@ -343,6 +353,7 @@ function openForm(it,parentId){
   $("dlgTitle").textContent = it ? "Traktandum bearbeiten" : (parentId ? "Unterpunkt hinzufügen" : "Traktandum hinzufügen");
   $("fTitle").value = it?.title||""; $("fComment").value = it?.comment||"";
   form.querySelectorAll('input[name=who]').forEach(r=>r.checked = !!it && r.value===it.by);
+  form.querySelectorAll('input[name=aff]').forEach(r=>r.checked = !!it && (it.affected||[]).includes(r.value));
   fillParents(it ? (it.parentId||"") : (parentId||""), it?.id);
   $("fErr").textContent=""; dlg.showModal();
   setTimeout(()=>$("fTitle").focus(),30);
@@ -356,7 +367,8 @@ form.onsubmit = async e=>{
   if(!who){ $("fErr").textContent="Bitte zuerst auswählen, wer du bist."; return; }
   if(!title){ $("fErr").textContent="Bitte einen Titel eingeben."; $("fTitle").focus(); return; }
   const parentId = $("fParent").value || null;
-  const data = { title, comment:$("fComment").value.trim(), parentId };
+  const affected = CONFIG.members.filter(n=>form.querySelector('input[name=aff][value="'+n+'"]')?.checked);
+  const data = { title, comment:$("fComment").value.trim(), parentId, affected };
   $("fSave").disabled = true;
   try{
     if(editing){
@@ -365,7 +377,7 @@ form.onsubmit = async e=>{
       if((editing.parentId||null)!==parentId) o.order = Date.now();
       await store.update(editing.id,o);
     } else {
-      await store.add({...data, by:who, order:Date.now(), createdAt:Date.now()});
+      await store.add({...data, by:who, order:Date.now()});
     }
     dlg.close();
   }catch(err){ fail(err); }
@@ -434,20 +446,21 @@ function buildPdf(){
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y+6,W-M,y+6); y+=22;
   });
   y+=14;
-  const colNr=M+8, colT=M+58, colD=W-M-52, colBy=W-M-8;
+  const colNr=M+8, colT=M+58, colR=W-M-8, CR=7, CSTEP=17;
+  const circle=(cx,cy,r,name,fs)=>{ doc.setFillColor(...hexRgb(colorOf(name))); doc.circle(cx,cy,r,"F"); doc.setFont("helvetica","bold"); doc.setFontSize(fs); doc.setTextColor(255,255,255); doc.text(initial(name),cx,cy+fs*0.35,{align:"center"}); };
   const head=()=>{ doc.setFillColor(...blue); doc.rect(M,y-13,W-2*M,22,"F"); doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(255,255,255);
-    doc.text("Nr.",colNr,y+1); doc.text("Traktandum",colT,y+1); doc.text("Eingabe",colD,y+1,{align:"right"}); doc.text("Von",colBy,y+1,{align:"right"}); y+=22; };
+    doc.text("Nr.",colNr,y+1); doc.text("Traktandum",colT,y+1); doc.text("Betrifft",colR,y+1,{align:"right"}); y+=22; };
   head();
   let page=1, zebra=0;
   const {flat}=tree();
-  const textW = colD-colT-52;
+  const textW = colR-3*CSTEP-8-colT;
   flat.forEach(({it,nr,sub,depth})=>{
     const indent = depth*14;
     doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
     const tl = doc.splitTextToSize(it.title, textW-indent);
     doc.setFont("helvetica","italic"); doc.setFontSize(8.8);
     const cl = it.comment ? doc.splitTextToSize(it.comment, textW-indent) : [];
-    const rh = 12 + tl.length*13 + (cl.length? cl.length*11.5+2 : 0) + 4;
+    const rh = 12 + tl.length*13 + (cl.length? cl.length*11.5+2 : 0) + (it.by? 14 : 0) + 4;
     if(y+rh > H-70){ footer(page); doc.addPage(); page++; frame(); y=70; head(); }
     if(zebra%2===1){ doc.setFillColor(...tint); doc.rect(M,y-12,W-2*M,rh,"F"); }
     zebra++;
@@ -455,8 +468,14 @@ function buildPdf(){
     doc.setFont("helvetica","normal"); doc.setTextColor(...ink); doc.text(tl,colT+indent,y+2);
     let yy=y+2+tl.length*13-2;
     if(cl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8.8); doc.setTextColor(...grey); doc.text(cl,colT+indent,yy+10); }
-    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(...grey); doc.text(added(it),colD,y+2,{align:"right"});
-    doc.setFont("helvetica","bold"); doc.setTextColor(...hexRgb(colorOf(it.by))); doc.text(initial(it.by),colBy,y+2,{align:"right"});
+    let by0 = yy + (cl.length? cl.length*11.5+2 : 0) + 11;
+    if(it.by){
+      doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(...grey);
+      const lbl="eingetragen von"; doc.text(lbl,colT+indent,by0);
+      circle(colT+indent+doc.getTextWidth(lbl)+9, by0-2.6, 5.5, it.by, 6.5);
+    }
+    const names = CONFIG.members.filter(n=>(it.affected||[]).includes(n));
+    names.forEach((n,i)=>circle(colR-CR-(names.length-1-i)*CSTEP, y-1, CR, n, 8));
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y-12+rh,W-M,y-12+rh);
     y+=rh;
   });
