@@ -144,9 +144,11 @@ textarea{min-height:76px;resize:vertical}
 </form></dialog>
 
 <dialog id="whenDlg"><form class="dlg" id="whenForm" method="dialog" novalidate>
-  <h3>Datum und Uhrzeit ändern</h3>
-  <label class="l" for="wInput">Datum und Uhrzeit der Sitzung</label>
+  <h3>Sitzung bearbeiten</h3>
+  <label class="l" for="wInput">Datum und Uhrzeit</label>
   <input type="datetime-local" id="wInput" required>
+  <label class="l" for="wPlace">Ort</label>
+  <input type="text" id="wPlace" maxlength="80" autocomplete="off" required>
   <div class="err" id="wErr" role="alert"></div>
   <div class="dlgbtns">
     <button type="button" class="btn ghost" id="wCancel">Abbrechen</button>
@@ -247,15 +249,21 @@ function whenText(v){
   const [,y,mo,d,h,mi] = START_RE.exec(v);
   return WD[new Date(+y,+mo-1,+d).getDay()]+", "+d+"."+mo+"."+y+", "+h+":"+mi+" Uhr";
 }
+const validPlace = v => typeof v==="string" && v.trim().length>0 && v.length<=80;
 let start = CONFIG.defaultStart; // Sitzungsbeginn, live aus Firestore (meta/session)
+let place = CONFIG.place;        // Ort, ebenfalls live aus meta/session
 function renderMeta(){
   meta.replaceChildren();
-  const v = el("div","v"); v.append(el("span",null,whenText(start)));
-  if(!isClosed()){
-    const b = el("button","lnk","Ändern"); b.type="button";
-    b.setAttribute("aria-label","Datum und Uhrzeit der Sitzung ändern"); b.onclick = openWhen; v.append(b);
-  }
-  meta.append(el("div","k","Sitzung"), v, el("div","k","Ort"), el("div","v",CONFIG.place),
+  const row = (text, field, label) => {
+    const v = el("div","v"); v.append(el("span",null,text));
+    if(!isClosed()){
+      const b = el("button","lnk","Ändern"); b.type="button";
+      b.setAttribute("aria-label",label); b.onclick = ()=>openWhen(field); v.append(b);
+    }
+    return v;
+  };
+  meta.append(el("div","k","Sitzung"), row(whenText(start),"wInput","Datum und Uhrzeit der Sitzung ändern"),
+              el("div","k","Ort"), row(place,"wPlace","Ort der Sitzung ändern"),
               el("div","k","Teilnehmende"), el("div","v",CONFIG.members.join(", ")));
 }
 
@@ -384,21 +392,25 @@ form.onsubmit = async e=>{
   finally{ $("fSave").disabled=false; }
 };
 
-/* ====== Datum und Uhrzeit ändern ====== */
+/* ====== Sitzung bearbeiten (Datum, Uhrzeit, Ort) ====== */
 const whenDlg=$("whenDlg"), whenForm=$("whenForm");
-function openWhen(){
+function openWhen(field){
   if(isClosed()) return;
-  $("wInput").value = start; $("wErr").textContent = ""; whenDlg.showModal();
-  setTimeout(()=>$("wInput").focus(),30);
+  $("wInput").value = start; $("wPlace").value = place; $("wErr").textContent = ""; whenDlg.showModal();
+  setTimeout(()=>$(field||"wInput").focus(),30);
 }
 $("wCancel").onclick=()=>whenDlg.close();
 whenForm.onsubmit = async e=>{
   e.preventDefault();
-  const v = $("wInput").value;
+  const v = $("wInput").value, pl = $("wPlace").value.trim();
   if(!validStart(v)){ $("wErr").textContent="Bitte Datum und Uhrzeit angeben."; return; }
-  if(v===start){ whenDlg.close(); return; }
+  if(!validPlace(pl)){ $("wErr").textContent="Bitte einen Ort angeben."; return; }
+  const o = {};
+  if(v!==start) o.start = v;
+  if(pl!==place) o.place = pl;
+  if(!Object.keys(o).length){ whenDlg.close(); return; }
   $("wSave").disabled = true;
-  try{ await store.setMeta({start:v, updatedAt:Date.now()}); whenDlg.close(); toast("Datum und Uhrzeit gespeichert."); }
+  try{ await store.setMeta({...o, updatedAt:Date.now()}); whenDlg.close(); toast("Sitzung gespeichert."); }
   catch(err){ fail(err); }
   finally{ $("wSave").disabled=false; }
 };
@@ -440,7 +452,7 @@ function buildPdf(){
 
   let y=184;
   doc.setFontSize(10);
-  [["Sitzung",whenText(start)],["Ort",CONFIG.place],["Teilnehmende",CONFIG.members.join(", ")]].forEach(([k,v])=>{
+  [["Sitzung",whenText(start)],["Ort",place],["Teilnehmende",CONFIG.members.join(", ")]].forEach(([k,v])=>{
     doc.setFont("helvetica","normal"); doc.setTextColor(...grey); doc.text(k,M,y);
     doc.setFont("helvetica","bold"); doc.setTextColor(...ink); doc.text(v,M+110,y);
     doc.setDrawColor(...line); doc.setLineWidth(.4); doc.line(M,y+6,W-M,y+6); y+=22;
@@ -550,7 +562,7 @@ window.__pdf = buildPdf; // für Tests
 /* ====== Start ====== */
 renderMeta();
 render();
-store.subscribeMeta(m=>{ start = validStart(m?.start) ? m.start : CONFIG.defaultStart; renderMeta(); }, e=>console.error(e));
+store.subscribeMeta(m=>{ start = validStart(m?.start) ? m.start : CONFIG.defaultStart; place = validPlace(m?.place) ? m.place.trim() : CONFIG.place; renderMeta(); }, e=>console.error(e));
 store.subscribe(list=>{ all=list; loaded=true; render(); }, e=>{ console.error(e); loaded=true; render(); toast("Verbindung zur Liste fehlgeschlagen."); });
 setInterval(()=>{ if(isClosed()) render(); }, 30000);
 </script>
